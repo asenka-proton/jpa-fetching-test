@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,7 +28,7 @@ public class Article {
     private String content;
 
     @Column(nullable = false)
-    private LocalDateTime createdAt;
+    private ZonedDateTime createdAt;
 
     // Relation Many-to-One : Un article est écrit par 1 seul user
     @ManyToOne(fetch = FetchType.LAZY)
@@ -39,7 +40,7 @@ public class Article {
     private List<Comment> comments = new ArrayList<>();
 
     @PrePersist
-    protected void onCreate() {
-        createdAt = LocalDateTime.now();
+    public void onCreate() {
+        createdAt = ZonedDateTime.now();
     }
 }

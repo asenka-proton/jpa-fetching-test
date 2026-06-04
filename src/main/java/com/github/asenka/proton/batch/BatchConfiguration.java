@@ -13,44 +13,51 @@ import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.batch.infrastructure.item.data.RepositoryItemReader;
 import org.springframework.batch.infrastructure.item.data.builder.RepositoryItemReaderBuilder;
 import org.springframework.batch.infrastructure.item.file.FlatFileItemWriter;
+import org.springframework.batch.infrastructure.item.file.builder.FlatFileItemWriterBuilder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.data.domain.Sort;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 
 @Slf4j
 @Configuration
 public class BatchConfiguration {
 
-    public static final int CHUNK_SIZE = 1000;
+    public static final int CHUNK_SIZE = 500;
 
     @Bean
-    public Job exportUsersJob(JobRepository jobRepository, Step exportUsersStep) {
-        return new JobBuilder("exportUsersJob", jobRepository)
+    public Job exportUserJob(JobRepository jobRepository, Step exportUserStep) {
+        return new JobBuilder("exportUserJob", jobRepository)
                 .incrementer(new RunIdIncrementer())
-                .start(exportUsersStep)
+                .start(exportUserStep)
                 .build();
     }
 
     @Bean
-    public Step exportUsersStep(
+    public Step exportUserStep(
             JobRepository jobRepository,
             PlatformTransactionManager transactionManager,
             RepositoryItemReader<User> itemReader,
-            ItemWriter<User> itemWriter
+            ItemWriter<CSVUser> itemWriter
     ) {
-        return new StepBuilder("exportUsersStep", jobRepository)
-                .<User, User>chunk(CHUNK_SIZE)
+        return new StepBuilder("exportUserStep", jobRepository)
+                .<User, CSVUser>chunk(CHUNK_SIZE)
                 .transactionManager(transactionManager)
                 .reader(itemReader)
+                .processor(CSVUser::fromUser)
                 .writer(itemWriter)
                 .build();
     }
 
     @Bean
-    public RepositoryItemReader<User> userReader(UserRepository userRepository) {
+    public RepositoryItemReader<User> itemReader(UserRepository userRepository) {
         return new RepositoryItemReaderBuilder<User>()
                 .name("userRepositoryReader")
                 .repository(userRepository)
@@ -61,14 +68,27 @@ public class BatchConfiguration {
     }
 
     @Bean
-    public ItemWriter<User> fakeItemWriter() {
+    public FlatFileItemWriter<CSVUser> itemWriter(
+            @Value("${batch.output.users-file:output/users.csv}") String outputFile
+    ) throws IOException {
 
-        return chunk -> {
-            log.info("Writing chunk of {} users", chunk.size());
+        Path outputPath = Path.of(outputFile).toAbsolutePath().normalize();
+        Path parentDirectory = outputPath.getParent();
 
-            if (log.isTraceEnabled()) {
-                chunk.forEach(user -> log.trace("User: {}", user));
-            }
-        };
+        if (parentDirectory != null) {
+            Files.createDirectories(parentDirectory);
+        }
+
+        log.info("User CSV export will be written to {}", outputPath);
+
+        return new FlatFileItemWriterBuilder<CSVUser>()
+                .name("userCsvWriter")
+                .resource(new FileSystemResource(outputPath))
+                .delimited()
+                .delimiter(";")
+                .names("id", "username", "email", "articlesCount", "commentsCount")
+                .headerCallback(writer -> writer.write("id;username;email;articlesCount;commentsCount"))
+                .shouldDeleteIfExists(true)
+                .build();
     }
 }

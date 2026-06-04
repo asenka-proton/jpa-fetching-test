@@ -1,9 +1,10 @@
 package com.github.asenka.proton.jpa.entity;
 
 import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,11 +26,11 @@ public class User {
     @Column(nullable = false)
     private String email;
 
-    // Un user peut écrire plusieurs articles (si besoin futur).
+    @BatchSize(size = 100)
     @OneToMany(mappedBy = "author", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Article> articles = new ArrayList<>();
 
-    // Un user peut faire plusieurs commentaires
+    @BatchSize(size = 100)
     @OneToMany(mappedBy = "author", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Comment> comments = new ArrayList<>();
 }

@@ -11,6 +11,4 @@ services:
       - "3306:3306"
     volumes:
       - ./docker/sql/01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-#      - ./docker/sql/02-data-small.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
-      # - ./docker/sql/02-data-medium.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
-      - ./docker/sql/02-data-large.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
+      - ./docker/sql/02-data-medium.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
