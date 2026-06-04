@@ -2,6 +2,7 @@ package com.github.asenka.proton.batch;
 
 import com.github.asenka.proton.jpa.entity.User;
 import com.github.asenka.proton.jpa.repository.UserRepository;
+import com.github.asenka.proton.utils.CSVUserMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -14,6 +15,8 @@ import org.springframework.batch.infrastructure.item.data.RepositoryItemReader;
 import org.springframework.batch.infrastructure.item.data.builder.RepositoryItemReaderBuilder;
 import org.springframework.batch.infrastructure.item.file.FlatFileItemWriter;
 import org.springframework.batch.infrastructure.item.file.builder.FlatFileItemWriterBuilder;
+import org.springframework.batch.infrastructure.item.file.transform.BeanWrapperFieldExtractor;
+import org.springframework.batch.infrastructure.item.file.transform.DelimitedLineAggregator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,6 +34,7 @@ import java.util.Map;
 public class BatchConfiguration {
 
     public static final int CHUNK_SIZE = 500;
+    public static final String CSV_DELIMITER = ";";
 
     @Bean
     public Job exportUserJob(JobRepository jobRepository, Step exportUserStep) {
@@ -51,7 +55,7 @@ public class BatchConfiguration {
                 .<User, CSVUser>chunk(CHUNK_SIZE)
                 .transactionManager(transactionManager)
                 .reader(itemReader)
-                .processor(CSVUser::fromUser)
+                .processor(CSVUserMapper::map)
                 .writer(itemWriter)
                 .build();
     }
@@ -68,12 +72,14 @@ public class BatchConfiguration {
     }
 
     @Bean
-    public FlatFileItemWriter<CSVUser> itemWriter(
-            @Value("${batch.output.users-file:output/users.csv}") String outputFile
+    public FlatFileItemWriter<CSVUser> userCsvWriter(
+            @Value("${app.batch.output.file.users}")
+            String outputFile,
+            DelimitedLineAggregator<CSVUser> usersLineAggregator
     ) throws IOException {
 
-        Path outputPath = Path.of(outputFile).toAbsolutePath().normalize();
-        Path parentDirectory = outputPath.getParent();
+        final Path outputPath = Path.of(outputFile).toAbsolutePath().normalize();
+        final Path parentDirectory = outputPath.getParent();
 
         if (parentDirectory != null) {
             Files.createDirectories(parentDirectory);
@@ -84,11 +90,20 @@ public class BatchConfiguration {
         return new FlatFileItemWriterBuilder<CSVUser>()
                 .name("userCsvWriter")
                 .resource(new FileSystemResource(outputPath))
-                .delimited()
-                .delimiter(";")
-                .names("id", "username", "email", "articlesCount", "commentsCount")
-                .headerCallback(writer -> writer.write("id;username;email;articlesCount;commentsCount"))
+                .lineAggregator(usersLineAggregator)
                 .shouldDeleteIfExists(true)
                 .build();
+    }
+
+    @Bean
+    public DelimitedLineAggregator<CSVUser> usersLineAggregator() {
+        final BeanWrapperFieldExtractor<CSVUser> fieldExtractor = new BeanWrapperFieldExtractor<>();
+        fieldExtractor.setNames(new String[]{"id", "username", "email", "articlesCount", "commentsCount"});
+
+        final DelimitedLineAggregator<CSVUser> usersLineAggregator = new DelimitedLineAggregator<>();
+        usersLineAggregator.setDelimiter(CSV_DELIMITER);
+        usersLineAggregator.setFieldExtractor(fieldExtractor);
+
+        return usersLineAggregator;
     }
 }
