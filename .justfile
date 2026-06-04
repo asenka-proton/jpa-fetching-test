@@ -20,30 +20,31 @@ compile:
 
 # --- Run ---
 
+docker-restart:
+    @just docker-stop
+    @just docker-start
+
+docker-start:
+    docker compose up --detach
+
+docker-stop:
+    docker compose down --volumes
+
+docker-status:
+    docker compose ps
+
 # Lance l'application Spring Boot en mode CLI
 run:
     mvn spring-boot:run
 
 # Lance l'application avec un profil spécifique (ex: just run-with prod)
 run-with profile:
-    mvn spring-boot:run -Dspring-boot.run.profiles={{profile}}
+    mvn spring-boot:run -Dspring-boot.run.profiles={{ profile }}
 
 # Lance l'application en mode debug (port 5005)
 debug:
     mvn spring-boot:run -Dspring-boot.run.jvmArguments="-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
 
-# --- Database & Tools ---
-
-# Ouvre la console H2 (URL par défaut configurée dans application.properties)
-h2:
-    @echo "Ouvrez votre navigateur à : http://localhost:8080/h2-console"
-    @echo "JDBC URL: jdbc:h2:mem:testdb"
-    @echo "Username: sa"
-    @echo "Password: (vide)"
-
-# Exécute les tests unitaires
-test:
-    mvn test
 
 # --- Info ---
 
@@ -56,5 +57,3 @@ info:
 help:
     @just --list
 
-default:
-    @just help
