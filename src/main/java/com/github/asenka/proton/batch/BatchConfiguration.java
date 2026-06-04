@@ -31,10 +31,12 @@ import java.util.Map;
 
 @Slf4j
 @Configuration
-public class BatchConfiguration {
+class BatchConfiguration {
 
-    public static final int CHUNK_SIZE = 500;
-    public static final String CSV_DELIMITER = ";";
+    private static final int CHUNK_SIZE = 500;
+    private static final String CSV_DELIMITER = ";";
+    private static final Map<String, Sort.Direction> BY_ID_ASC = Map.of("id", Sort.Direction.ASC);
+
 
     @Bean
     public Job exportUserJob(JobRepository jobRepository, Step exportUserStep) {
@@ -66,7 +68,7 @@ public class BatchConfiguration {
                 .name("userRepositoryReader")
                 .repository(userRepository)
                 .methodName("findAll")
-                .sorts(Map.of("id", Sort.Direction.ASC))
+                .sorts(BY_ID_ASC)
                 .pageSize(CHUNK_SIZE)
                 .build();
     }
