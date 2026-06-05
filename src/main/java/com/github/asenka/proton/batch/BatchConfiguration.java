@@ -3,6 +3,7 @@ package com.github.asenka.proton.batch;
 import com.github.asenka.proton.jpa.entity.User;
 import com.github.asenka.proton.jpa.repository.UserRepository;
 import com.github.asenka.proton.utils.CSVUserMapper;
+import com.github.asenka.proton.utils.CSVUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -15,7 +16,6 @@ import org.springframework.batch.infrastructure.item.data.RepositoryItemReader;
 import org.springframework.batch.infrastructure.item.data.builder.RepositoryItemReaderBuilder;
 import org.springframework.batch.infrastructure.item.file.FlatFileItemWriter;
 import org.springframework.batch.infrastructure.item.file.builder.FlatFileItemWriterBuilder;
-import org.springframework.batch.infrastructure.item.file.transform.BeanWrapperFieldExtractor;
 import org.springframework.batch.infrastructure.item.file.transform.DelimitedLineAggregator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -34,7 +34,6 @@ import java.util.Map;
 class BatchConfiguration {
 
     private static final int CHUNK_SIZE = 500;
-    private static final String CSV_DELIMITER = ";";
     private static final Map<String, Sort.Direction> BY_ID_ASC = Map.of("id", Sort.Direction.ASC);
 
 
@@ -92,6 +91,7 @@ class BatchConfiguration {
         return new FlatFileItemWriterBuilder<CSVUser>()
                 .name("userCsvWriter")
                 .resource(new FileSystemResource(outputPath))
+                .headerCallback(CSVUtils.getHeaderCallback(CSVUser.class))
                 .lineAggregator(usersLineAggregator)
                 .shouldDeleteIfExists(true)
                 .build();
@@ -99,12 +99,10 @@ class BatchConfiguration {
 
     @Bean
     public DelimitedLineAggregator<CSVUser> usersLineAggregator() {
-        final BeanWrapperFieldExtractor<CSVUser> fieldExtractor = new BeanWrapperFieldExtractor<>();
-        fieldExtractor.setNames(new String[]{"id", "username", "email", "articlesCount", "commentsCount"});
 
         final DelimitedLineAggregator<CSVUser> usersLineAggregator = new DelimitedLineAggregator<>();
-        usersLineAggregator.setDelimiter(CSV_DELIMITER);
-        usersLineAggregator.setFieldExtractor(fieldExtractor);
+        usersLineAggregator.setDelimiter(CSVUtils.DELIMITER);
+        usersLineAggregator.setFieldExtractor(CSVUtils.createFieldExtractor(CSVUser.class));
 
         return usersLineAggregator;
     }
